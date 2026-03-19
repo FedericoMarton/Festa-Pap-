@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Buona Festa del Papà!</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #03050f;
+    overflow: hidden;
+    width: 100vw; height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Playfair Display', serif;
+  }
+  canvas {
+    position: fixed; inset: 0; z-index: 0;
+  }
+  .text-wrap {
+    position: relative; z-index: 10;
+    text-align: center;
+    pointer-events: none;
+  }
+  h1 {
+    font-size: clamp(2.8rem, 8vw, 7rem);
+    font-weight: 900;
+    line-height: 1.15;
+    background: linear-gradient(135deg, #ffe066 0%, #ffb347 40%, #ff6b9d 70%, #c44dff 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    filter: drop-shadow(0 0 32px rgba(255,200,80,.45));
+    animation: glow 3s ease-in-out infinite;
+  }
+  .subtitle {
+    margin-top: 18px;
+    font-size: clamp(1rem, 2.5vw, 1.6rem);
+    color: rgba(255,230,150,.75);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    font-weight: 700;
+    animation: fadepulse 2.5s ease-in-out infinite;
+  }
+  .hearts {
+    font-size: clamp(1.4rem, 3vw, 2.2rem);
+    margin-top: 10px;
+    animation: heartbeat 1.4s ease-in-out infinite;
+  }
+  @keyframes glow {
+    0%,100% { filter: drop-shadow(0 0 28px rgba(255,180,60,.5)); }
+    50%      { filter: drop-shadow(0 0 56px rgba(255,100,160,.7)); }
+  }
+  @keyframes fadepulse {
+    0%,100% { opacity: .75; }
+    50%      { opacity: 1; }
+  }
+  @keyframes heartbeat {
+    0%,100% { transform: scale(1); }
+    15%      { transform: scale(1.22); }
+    30%      { transform: scale(1); }
+    45%      { transform: scale(1.14); }
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="text-wrap">
+  <h1>Buona Festa<br>del Papà</h1>
+  <div class="hearts">❤️ 🎉 ❤️</div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H;
+
+function resize() {
+  W = canvas.width  = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ── PARTICLE ─────────────────────────────────
+class Particle {
+  constructor(x, y, color) {
+    this.x = x; this.y = y;
+    this.color = color;
+    const angle  = Math.random() * Math.PI * 2;
+    const speed  = Math.random() * 7 + 1.5;
+    this.vx = Math.cos(angle) * speed;
+    this.vy = Math.sin(angle) * speed;
+    this.alpha = 1;
+    this.decay = Math.random() * 0.018 + 0.012;
+    this.radius = Math.random() * 2.8 + 1;
+    this.gravity = 0.09;
+    // tail for trailing effect
+    this.trail = [];
+    this.maxTrail = 6;
+  }
+  update() {
+    this.trail.push({ x: this.x, y: this.y, alpha: this.alpha });
+    if (this.trail.length > this.maxTrail) this.trail.shift();
+    this.vy += this.gravity;
+    this.x  += this.vx;
+    this.y  += this.vy;
+    this.vx *= 0.98;
+    this.vy *= 0.98;
+    this.alpha -= this.decay;
+  }
+  draw() {
+    // draw trail
+    for (let i = 0; i < this.trail.length; i++) {
+      const t = this.trail[i];
+      const ta = (i / this.trail.length) * t.alpha * 0.4;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, this.radius * (i / this.trail.length), 0, Math.PI * 2);
+      ctx.fillStyle = this.color.replace('1)', `${ta})`);
+      ctx.fill();
+    }
+    // draw particle
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+    ctx.fillStyle = this.color.replace('1)', `${this.alpha})`);
+    ctx.fill();
+    // glow
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.radius * 2.2, 0, Math.PI * 2);
+    ctx.fillStyle = this.color.replace('1)', `${this.alpha * 0.15})`);
+    ctx.fill();
+  }
+  isDead() { return this.alpha <= 0; }
+}
+
+// ── ROCKET ───────────────────────────────────
+class Rocket {
+  constructor() {
+    this.reset();
+  }
+  reset() {
+    this.x  = Math.random() * W * 0.8 + W * 0.1;
+    this.y  = H;
+    this.tx = Math.random() * W * 0.7 + W * 0.15;
+    this.ty = Math.random() * H * 0.45 + H * 0.05;
+    const angle = Math.atan2(this.ty - this.y, this.tx - this.x);
+    const speed = Math.random() * 5 + 12;
+    this.vx = Math.cos(angle) * speed;
+    this.vy = Math.sin(angle) * speed;
+    this.trail = [];
+    this.exploded = false;
+    this.color = randomColor();
+  }
+  update() {
+    this.trail.push({ x: this.x, y: this.y });
+    if (this.trail.length > 14) this.trail.shift();
+    this.vy += 0.12; // gravity on ascent
+    this.x += this.vx;
+    this.y += this.vy;
+    // explode when near target or slowing
+    if (this.vy >= -0.5) this.exploded = true;
+  }
+  draw() {
+    for (let i = 0; i < this.trail.length; i++) {
+      const t = this.trail[i];
+      const a = (i / this.trail.length) * 0.8;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, 2.5 * (i / this.trail.length), 0, Math.PI * 2);
+      ctx.fillStyle = this.color.replace('1)', `${a})`);
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, 3, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+  }
+}
+
+// ── EXPLOSION ────────────────────────────────
+class Explosion {
+  constructor(x, y) {
+    this.particles = [];
+    const count  = Math.floor(Math.random() * 80) + 80;
+    const color  = randomColor();
+    const color2 = randomColor();
+    // main burst
+    for (let i = 0; i < count; i++) {
+      this.particles.push(new Particle(x, y, Math.random() > 0.5 ? color : color2));
+    }
+    // sparkle ring
+    for (let i = 0; i < 24; i++) {
+      const p = new Particle(x, y, 'rgba(255,255,255,1)');
+      const a = (i / 24) * Math.PI * 2;
+      const s = Math.random() * 4 + 6;
+      p.vx = Math.cos(a) * s;
+      p.vy = Math.sin(a) * s;
+      p.radius = 1.5;
+      p.decay  = 0.025;
+      this.particles.push(p);
+    }
+    // flash
+    this.flash = { x, y, r: 0, maxR: Math.random() * 60 + 40, alpha: 0.9, color };
+  }
+  update() {
+    this.particles.forEach(p => p.update());
+    this.particles = this.particles.filter(p => !p.isDead());
+    if (this.flash) {
+      this.flash.r     += 18;
+      this.flash.alpha -= 0.12;
+      if (this.flash.alpha <= 0) this.flash = null;
+    }
+  }
+  draw() {
+    if (this.flash) {
+      const g = ctx.createRadialGradient(
+        this.flash.x, this.flash.y, 0,
+        this.flash.x, this.flash.y, this.flash.r
+      );
+      g.addColorStop(0, this.flash.color.replace('1)', `${this.flash.alpha})`));
+      g.addColorStop(1, this.flash.color.replace('1)', '0)'));
+      ctx.beginPath();
+      ctx.arc(this.flash.x, this.flash.y, this.flash.r, 0, Math.PI * 2);
+      ctx.fillStyle = g;
+      ctx.fill();
+    }
+    this.particles.forEach(p => p.draw());
+  }
+  isDone() { return this.particles.length === 0 && !this.flash; }
+}
+
+// ── STARFIELD ─────────────────────────────────
+const stars = [];
+for (let i = 0; i < 160; i++) {
+  stars.push({
+    x: Math.random() * 2000,
+    y: Math.random() * 1200,
+    r: Math.random() * 1.2 + 0.2,
+    a: Math.random() * 0.6 + 0.1,
+    tw: Math.random() * 2 + 1
+  });
+}
+function drawStars() {
+  const t = Date.now() / 1000;
+  stars.forEach(s => {
+    const alpha = s.a * (0.6 + 0.4 * Math.sin(t * s.tw));
+    ctx.beginPath();
+    ctx.arc((s.x % W), (s.y % H), s.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+    ctx.fill();
+  });
+}
+
+// ── HELPERS ───────────────────────────────────
+function randomColor() {
+  const colors = [
+    'rgba(255,220,50,1)',   // gold
+    'rgba(255,100,150,1)',  // pink
+    'rgba(100,200,255,1)',  // sky blue
+    'rgba(180,100,255,1)',  // purple
+    'rgba(80,255,160,1)',   // mint
+    'rgba(255,140,60,1)',   // orange
+    'rgba(255,255,255,1)',  // white
+    'rgba(255,70,70,1)',    // red
+    'rgba(60,220,220,1)',   // cyan
+  ];
+  return colors[Math.floor(Math.random() * colors.length)];
+}
+
+// ── MAIN LOOP ─────────────────────────────────
+const rockets    = [];
+const explosions = [];
+
+let lastRocket = 0;
+const rocketInterval = () => Math.random() * 600 + 250; // ms between rockets
+let nextRocket = rocketInterval();
+
+function loop(ts) {
+  // fade background
+  ctx.fillStyle = 'rgba(3,5,15,0.22)';
+  ctx.fillRect(0, 0, W, H);
+
+  drawStars();
+
+  // spawn rockets
+  if (ts - lastRocket > nextRocket) {
+    rockets.push(new Rocket());
+    lastRocket  = ts;
+    nextRocket  = rocketInterval();
+  }
+
+  // burst a bonus explosion randomly
+  if (Math.random() < 0.004) {
+    explosions.push(new Explosion(
+      Math.random() * W * 0.8 + W * 0.1,
+      Math.random() * H * 0.5 + H * 0.05
+    ));
+  }
+
+  // update & draw rockets
+  for (let i = rockets.length - 1; i >= 0; i--) {
+    const r = rockets[i];
+    r.update();
+    r.draw();
+    if (r.exploded) {
+      explosions.push(new Explosion(r.x, r.y));
+      rockets.splice(i, 1);
+    }
+  }
+
+  // update & draw explosions
+  for (let i = explosions.length - 1; i >= 0; i--) {
+    explosions[i].update();
+    explosions[i].draw();
+    if (explosions[i].isDone()) explosions.splice(i, 1);
+  }
+
+  requestAnimationFrame(loop);
+}
+
+// initial burst
+for (let i = 0; i < 5; i++) {
+  setTimeout(() => {
+    explosions.push(new Explosion(
+      Math.random() * W * 0.7 + W * 0.15,
+      Math.random() * H * 0.4 + H * 0.08
+    ));
+  }, i * 280);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
